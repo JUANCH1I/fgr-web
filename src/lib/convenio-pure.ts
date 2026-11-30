@@ -7,6 +7,9 @@
 export const DECLARACION_ACEPTACION = 'Leí y acepto el Convenio de Corresponsabilidad';
 /** Ruta del sitio que reenvía el PDF de FGREC (con sesión; el navegador no habla con FGREC). */
 export const RUTA_PDF_CONVENIO = '/api/portal/convenio-pdf';
+/** Dirección propia de cada documento: con una fija, Chrome en Android puede mostrar el PDF de una versión anterior. */
+export const rutaPdfConvenio = (sha256: string | null, descargar = false): string =>
+  `${RUTA_PDF_CONVENIO}?v=${sha256 ?? ''}${descargar ? '&descargar=1' : ''}`;
 /** Ruta del sitio a la que se confirma la aceptación. */
 export const RUTA_ACEPTAR_CONVENIO = '/api/portal/convenio-aceptar';
 /** Ruta del sitio que pide el código de aceptación (convenio con clickwrap). */

@@ -15,10 +15,10 @@ import {
   DECLARACION_ACEPTACION,
   RUTA_ACEPTAR_CONVENIO,
   RUTA_CODIGO_CONVENIO,
-  RUTA_PDF_CONVENIO,
   cuerpoAceptacion,
   formatearFechaConvenio,
-  leerConvenio
+  leerConvenio,
+  rutaPdfConvenio
 } from '../../lib/convenio-pure.ts';
 
 const sesionToken = Astro.cookies.get(COOKIE_SESION_NOMBRE)?.value;
@@ -54,6 +54,8 @@ const aceptado = convenio.estado === 'ACEPTADO';
 const pendiente = convenio.estado === 'GENERADO';
 const hayDocumento = (pendiente || aceptado) && convenio.resumen !== null;
 const aceptacion = cuerpoAceptacion(convenio);
+const pdfAbrir = rutaPdfConvenio(convenio.sha256);
+const pdfDescargar = rutaPdfConvenio(convenio.sha256, true);
 const fechaAceptacion = formatearFechaConvenio(convenio.aceptadoEn);
 ---
 
@@ -115,20 +117,21 @@ const fechaAceptacion = formatearFechaConvenio(convenio.aceptadoEn);
           )}
 
           <h2 class="convenio__subtitulo">Documento</h2>
+          <p class="carta__ayuda" style="margin: 0 0 12px 0;">Versión {convenio.version}</p>
           <div class="convenio__acciones">
-            <a class="portal-btn portal-btn--outline" style="width: auto;" href={RUTA_PDF_CONVENIO} target="_blank" rel="noopener">
+            <a class="portal-btn portal-btn--outline" style="width: auto;" href={pdfAbrir} target="_blank" rel="noopener">
               Abrir el PDF
             </a>
-            <a class="portal-btn portal-btn--outline" style="width: auto;" href={`${RUTA_PDF_CONVENIO}?descargar=1`} download={convenio.nombreArchivo || 'convenio.pdf'}>
+            <a class="portal-btn portal-btn--outline" style="width: auto;" href={pdfDescargar} download={convenio.nombreArchivo || 'convenio.pdf'}>
               Descargar el PDF
             </a>
           </div>
-          <object class="convenio__visor" data={RUTA_PDF_CONVENIO} type="application/pdf" aria-label="Documento del convenio de corresponsabilidad">
+          <object class="convenio__visor" data={pdfAbrir} type="application/pdf" aria-label="Documento del convenio de corresponsabilidad">
             <p class="carta__ayuda">Tu navegador no muestra el PDF aquí. Usa «Abrir el PDF» o «Descargar el PDF».</p>
           </object>
           <p class="carta__ayuda convenio__respaldo">
-            ¿No ves el documento? <a class="enlace-flecha" href={RUTA_PDF_CONVENIO} target="_blank" rel="noopener">Abrir el PDF <span aria-hidden="true">→</span></a>
-            o <a class="enlace-flecha" href={`${RUTA_PDF_CONVENIO}?descargar=1`} download={convenio.nombreArchivo || 'convenio.pdf'}>descargarlo</a>.
+            ¿No ves el documento? <a class="enlace-flecha" href={pdfAbrir} target="_blank" rel="noopener">Abrir el PDF <span aria-hidden="true">→</span></a>
+            o <a class="enlace-flecha" href={pdfDescargar} download={convenio.nombreArchivo || 'convenio.pdf'}>descargarlo</a>.
           </p>
 
           {pendiente && aceptacion && !convenio.clickwrap && (

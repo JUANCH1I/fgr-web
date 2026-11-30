@@ -273,7 +273,7 @@ test('página con clickwrap: no repite los textos de consentimiento en el códig
   assert.equal(/Consiento usar medios/.test(page), false);
   assert.equal(/>Resumen<|convenio__resumen|filasResumen/.test(page), false);
   assert.equal(page.includes('El texto de este convenio todavía está en revisión de la Fundación'), false);
-  assert.match(page, /<object[^>]+data=\{RUTA_PDF_CONVENIO\}/);
+  assert.match(page, /<object[^>]+data=\{pdfAbrir\}/);
   assert.match(page, /convenio__aceptado/);
 });
 

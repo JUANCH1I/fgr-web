@@ -9,7 +9,8 @@ import {
   interpretarErrorConvenio,
   leerConvenio,
   nombreArchivoSeguro,
-  prepararCuerpoAceptacion
+  prepararCuerpoAceptacion,
+  rutaPdfConvenio
 } from '../src/lib/convenio-pure.ts';
 
 const HASH = 'ab'.repeat(32);
@@ -171,6 +172,12 @@ test('cabecerasPdf: privado, no se guarda, se embebe solo desde el propio sitio 
   assert.equal(h['X-Content-SHA256'], HASH);
   assert.equal(cabecerasPdf({ nombreArchivo: 'a.pdf', sha256: HASH, descargar: true })['Content-Disposition'], 'attachment; filename="a.pdf"');
   assert.equal('X-Content-SHA256' in cabecerasPdf({ nombreArchivo: 'a.pdf', sha256: '', descargar: false }), false);
+});
+
+test('rutaPdfConvenio: cada documento tiene su propia dirección, para abrirlo y para descargarlo', () => {
+  assert.equal(rutaPdfConvenio(HASH), `/api/portal/convenio-pdf?v=${HASH}`);
+  assert.equal(rutaPdfConvenio(HASH, true), `/api/portal/convenio-pdf?v=${HASH}&descargar=1`);
+  assert.notEqual(rutaPdfConvenio(HASH), rutaPdfConvenio('cd'.repeat(32)));
 });
 
 test('filasResumen: un convenio con precio en pesos muestra el símbolo que manda FGREC, nunca USD', () => {

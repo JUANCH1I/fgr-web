@@ -106,6 +106,11 @@ test('PDF: sin sesión es 401 y no llama a FGREC; con sesión reenvía los bytes
 
   const descarga = await manejarPdfConvenio({ request: peticionPdf('?descargar=1'), cookies: cookiesFalsas('tok'), llamar });
   assert.match(descarga.headers.get('content-disposition') || '', /^attachment;/);
+
+  const abrirConHuella = await manejarPdfConvenio({ request: peticionPdf(`?v=${HASH}`), cookies: cookiesFalsas('tok'), llamar });
+  assert.match(abrirConHuella.headers.get('content-disposition') || '', /^inline;/);
+  const descargaConHuella = await manejarPdfConvenio({ request: peticionPdf(`?v=${HASH}&descargar=1`), cookies: cookiesFalsas('tok'), llamar });
+  assert.match(descargaConHuella.headers.get('content-disposition') || '', /^attachment;/);
 });
 
 test('PDF: los errores de FGREC llegan como JSON con su status; 401 borra la cookie', async () => {
