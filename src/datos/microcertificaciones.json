@@ -148,36 +148,6 @@
       ]
     },
     {
-      "slug": "kinesiologia-y-fisioterapia-cardiorrespiratoria",
-      "titulo": "Maestría en Kinesiología y Fisioterapia Cardiorrespiratoria",
-      "carrera": "maestria-en-kinesiologia-y-fisioterapia-cardiorrespiratoria",
-      "resumen": "Formación avanzada para profesionales que desean profundizar en la evaluación e intervención en salud cardiorrespiratoria.",
-      "imagen": "64d480_79df2a780ae54b5e809844be0c6db770~mv2.jpg",
-      "rutaAnterior": "/copia-de-inteligencia-e-investigación",
-      "duracion": "18 meses",
-      "modalidad": "A distancia",
-      "tituloObtenido": "Magíster en Kinesiología y Fisioterapia Cardiorrespiratoria",
-      "campo": "Salud y Rehabilitación",
-      "areas": [
-        { "nombre": "Área de Formación General", "seminarios": [
-          { "nombre": "Fundamentos de la atención", "texto": "Unidad introductoria orientada a los fundamentos de atención dentro del campo cardiorrespiratorio.", "tipo": "Seminario" },
-          { "nombre": "Fisioterapéutica y kinésica en los cuidados respiratorios", "texto": "Unidad enfocada en los fundamentos fisioterapéuticos y kinésicos aplicados al cuidado respiratorio.", "tipo": "Seminario" },
-          { "nombre": "Anatomía y fisiología aplicada a los cuidados cardiorrespiratorios", "texto": "Espacio dedicado a la comprensión anatómica y fisiológica aplicada al abordaje cardiorrespiratorio.", "tipo": "Seminario" },
-          { "nombre": "Evaluación de los trastornos respiratorios", "texto": "Unidad centrada en el reconocimiento y la evaluación de alteraciones respiratorias.", "tipo": "Seminario" }
-        ]},
-        { "nombre": "Área Clínica", "_pendiente": "En el sitio anterior figuraba como \"Área Jurídica\", un nombre copiado de otra maestría. Confirmar el nombre del área.", "seminarios": [
-          { "nombre": "Revisión de la enfermedad cardiopulmonar", "texto": "Unidad orientada a la revisión clínica de las enfermedades cardiopulmonares más relevantes del campo.", "tipo": "Seminario" },
-          { "nombre": "Terapéutica básica del fisioterapeuta o kinesiólogo respiratorio", "texto": "Espacio dedicado a la terapéutica básica aplicada por el fisioterapeuta o kinesiólogo respiratorio.", "tipo": "Seminario" },
-          { "nombre": "Cuidados fisioterapéuticos y kinésicos del paciente agudo y crítico", "texto": "Unidad enfocada en el abordaje del paciente agudo y crítico desde la fisioterapia y la kinesiología.", "tipo": "Seminario" },
-          { "nombre": "Educación del paciente y atención crónica", "texto": "Espacio orientado a educación del paciente y abordaje de la atención crónica en el campo cardiorrespiratorio.", "tipo": "Seminario" }
-        ]},
-        { "nombre": "Área Metodológica", "_pendiente": "En el sitio anterior figuraba como \"Área Inteligencia e Investigación Criminal\", un nombre copiado de otra maestría.", "seminarios": [
-          { "nombre": "Metodología de la investigación", "texto": "Unidad orientada al desarrollo de herramientas metodológicas para la producción académica e investigativa.", "tipo": "Seminario" },
-          { "nombre": "Taller de trabajo final", "texto": "Espacio de acompañamiento orientado al desarrollo del trabajo final de la maestría.", "tipo": "Taller" }
-        ]}
-      ]
-    },
-    {
       "slug": "politica-y-gestion-de-la-discapacidad-e-inclusion-social",
       "titulo": "Maestría en Política y Gestión de la Discapacidad e Inclusión Social",
       "carrera": "maestria-en-politica-y-gestion-de-la-discapacidad-e-inclusion-social",
