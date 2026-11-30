@@ -204,7 +204,6 @@
         {
           "grupo": "Maestrías", "nivel": "Posgrado",
           "carreras": [
-            { "nombre": "Kinesiología y Fisioterapia Cardiorrespiratoria", "texto": "Posgrado orientado al abordaje avanzado del paciente con alteraciones cardiorrespiratorias.", "imagen": "64d480_a07b242e41514a008f1989fb8b895d54~mv2.png", "carrera": "maestria-en-kinesiologia-y-fisioterapia-cardiorrespiratoria" },
             { "nombre": "Reentrenamiento Deportivo y Prevención de Lesiones", "texto": "Programa especializado en optimización del rendimiento físico y recuperación deportiva.", "imagen": "64d480_f166d4ad3f274522b07190e3dd45fbfb~mv2.png", "carrera": "maestria-en-reentrenamiento-deportivo-y-prevencion-de-lesiones" },
             { "nombre": "Ergonomía Ocupacional", "texto": "Trayecto enfocado en prevención de riesgos, biomecánica y optimización del entorno de trabajo.", "imagen": "64d480_24b9fe9251e34457b722f7b7f57546df~mv2.jpg", "carrera": "maestria-en-ergonomia-ocupacional" }
           ]

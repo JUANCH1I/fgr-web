@@ -70,7 +70,7 @@ export function listadoCarreras(sitio, carreras) {
     
     <div class="buscador-carreras-caja" data-buscador-carreras>
       <label for="buscar-carrera">Buscar por nombre</label>
-      <input id="buscar-carrera" type="search" placeholder="Ej.: seguridad, diseño, kinesiología" autocomplete="off">
+      <input id="buscar-carrera" type="search" placeholder="Ej.: seguridad, diseño, podología" autocomplete="off">
     </div>
 
     <div class="filtros-selects-grilla" data-filtros>
