@@ -684,7 +684,7 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
           fallo(mensajeErrorSubida(uploadRes.status, errData.code, errData.message));
         }
       } catch (err: any) {
-        fallo('Error de red durante la carga del archivo. Vuelve a seleccionar el archivo para intentar de nuevo.');
+        fallo('Se cortó la conexión mientras se subía el archivo. Si estás con datos móviles, intenta con wifi y vuelve a seleccionar el archivo.');
       }
     });
   });
