@@ -299,3 +299,34 @@ test('adicionales: agregar el bloque no cambia cómo se presenta una fila de req
     textoBoton: 'Cargar archivo'
   });
 });
+
+// Reemplazo de un adicional observado (decisión de Juan, 11/12/2026).
+test('adicionales: el servidor ofrece REEMPLAZAR y la fila lo permite, con el tipo actual para preseleccionar', () => {
+  const ad = leerAdicionales({
+    maximo: 10,
+    categorias: CATEGORIAS,
+    documentos: [
+      adicional(1, 'RECIBIDO', { accion: null }),
+      adicional(2, 'OBSERVADO', { categoria: 'OTRO', accion: 'REEMPLAZAR', motivo: { codigo: 'ILEGIBLE', texto: 'No se lee' } })
+    ]
+  });
+  const filas = presentarAdicionales(ad, false)!.filas;
+  assert.deepEqual(filas.map((f) => [f.puedeReemplazar, f.categoria]), [[false, 'CV'], [true, 'OTRO']]);
+  assert.equal(filas[1].nota, 'No se lee. Elige el tipo y sube un archivo nuevo para reemplazarlo.');
+});
+
+test('adicionales: sin acción del servidor (backend anterior) o en solo lectura no se ofrece reemplazar', () => {
+  const anterior = leerAdicionales({ maximo: 10, categorias: CATEGORIAS, documentos: [adicional(1, 'OBSERVADO', { motivo: { codigo: 'X', texto: 'No se lee' } })] });
+  assert.equal(presentarAdicionales(anterior, false)!.filas[0].puedeReemplazar, false);
+  assert.equal(presentarAdicionales(anterior, false)!.filas[0].nota, 'No se lee.');
+  const nuevo = leerAdicionales({ maximo: 10, categorias: CATEGORIAS, documentos: [adicional(1, 'OBSERVADO', { accion: 'REEMPLAZAR' })] });
+  assert.equal(presentarAdicionales(nuevo, true)!.filas[0].puedeReemplazar, false);
+  assert.equal(leerAdicionales({ maximo: 10, categorias: CATEGORIAS, documentos: [adicional(1, 'OBSERVADO', { accion: 'OTRA' })] })!.documentos[0].accion, null);
+});
+
+test('adicionales: con el máximo alcanzado y un observado, el aviso dice que se puede reemplazar', () => {
+  const docs = Array.from({ length: 10 }, (_, i) => adicional(i + 1, i === 0 ? 'OBSERVADO' : 'RECIBIDO', i === 0 ? { accion: 'REEMPLAZAR' } : {}));
+  const lleno = presentarAdicionales(leerAdicionales({ maximo: 10, categorias: CATEGORIAS, documentos: docs }), false)!;
+  assert.equal(lleno.puedeCargar, false);
+  assert.equal(lleno.avisoMaximo, 'Llegaste al máximo de 10 documentos adicionales. Puedes reemplazar los que están observados.');
+});

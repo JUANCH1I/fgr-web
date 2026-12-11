@@ -392,6 +392,36 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
                               <p class="portal-alert portal-alert--info">{fila.nota}</p>
                             </div>
                           )}
+                          {fila.puedeReemplazar && (
+                            <div class="audit-list__nota">
+                              <div class="adicionales-form requisito-item">
+                                <label class="adicionales-form__campo" for={`tipoReemplazo-${fila.id}`}>
+                                  <span class="adicionales-form__etiqueta">Tipo de documento</span>
+                                  <select id={`tipoReemplazo-${fila.id}`} class="adicionales-form__select">
+                                    {adicionales.categorias.map((c) => <option value={c.codigo} selected={c.codigo === fila.categoria}>{c.nombre}</option>)}
+                                  </select>
+                                </label>
+                                <label class="btn-contact btn-contact--fila btn-cargar-archivo" role="button" tabindex="0">
+                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                  </svg>
+                                  <span>Reemplazar</span>
+                                  <input
+                                    type="file"
+                                    class="input-file-documento"
+                                    data-requisito="ADICIONAL"
+                                    data-reemplaza={fila.id}
+                                    accept="image/jpeg,image/png,application/pdf"
+                                    aria-label={`Reemplazar: ${fila.categoriaNombre}`}
+                                  />
+                                </label>
+                                <span class="audit-list__formato">PDF, JPG o PNG &middot; hasta 10 MB</span>
+                                <span class="estado-subida" role="status" aria-live="polite" style="display: none;"></span>
+                              </div>
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -585,9 +615,10 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
 
       let file = fileList[0];
       const requisito = target.getAttribute('data-requisito');
-      // Los adicionales comparten este flujo; solo suman la categoría elegida en el select.
-      const categoria = requisito === 'ADICIONAL' ? (document.getElementById('tipoAdicional') as HTMLSelectElement | null)?.value : undefined;
       const contenedor = target.closest('.requisito-item');
+      // Los adicionales comparten este flujo; suman la categoría del select de su formulario y, si reemplazan un observado, su id.
+      const categoria = requisito === 'ADICIONAL' ? contenedor?.querySelector<HTMLSelectElement>('.adicionales-form__select')?.value : undefined;
+      const reemplaza = target.dataset.reemplaza || undefined;
       const estadoSpan = contenedor?.querySelector('.estado-subida') as HTMLElement | null;
 
       function setEstado(texto: string, cargando: boolean = false) {
@@ -642,7 +673,8 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
             nombreArchivo: file.name,
             tipo: validacion.tipoMime || file.type,
             tamano: file.size,
-            categoria
+            categoria,
+            reemplaza
           }))
         });
 

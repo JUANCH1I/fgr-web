@@ -97,6 +97,7 @@ export function leerAdicionales(crudo: unknown): AdicionalesUI | null {
       nombreArchivo: String(x.nombreArchivo ?? ''),
       estado: (ESTADOS_ADICIONAL.includes(x.estado) ? x.estado : 'RECIBIDO') as EstadoAdicional,
       motivo: x.motivo && typeof x.motivo.texto === 'string' ? x.motivo : null,
+      accion: x.accion === 'REEMPLAZAR' ? 'REEMPLAZAR' : null,
       cargadoEn: x.cargadoEn ?? null
     }))
   };
@@ -104,13 +105,17 @@ export function leerAdicionales(crudo: unknown): AdicionalesUI | null {
 
 export interface FilaAdicional {
   id: DocumentoAdicionalUI['id'];
+  /** Código del tipo actual: el formulario de reemplazo lo preselecciona. */
+  categoria: string;
   categoriaNombre: string;
   nombreArchivo: string;
   estado: EstadoAdicional;
   estadoTexto: string;
   tono: 'ok' | 'pendiente';
-  /** Motivo de la observación; solo existe cuando el documento está observado y trae motivo. */
+  /** Motivo de la observación y, si se puede reemplazar, cómo; solo existe cuando el documento está observado. */
   nota: string | null;
+  /** El servidor ofrece reemplazarlo (observado, 11/12/2026) y la página no está en solo lectura. */
+  puedeReemplazar: boolean;
 }
 
 export interface ModeloAdicionales {
@@ -132,20 +137,29 @@ export function presentarAdicionales(adicionales: AdicionalesUI | null, soloLect
   if (!adicionales) return null;
   if (soloLectura && adicionales.documentos.length === 0) return null;
   const maximoAlcanzado = adicionales.documentos.length >= adicionales.maximo;
-  return {
-    filas: adicionales.documentos.map((d) => ({
+  const filas: FilaAdicional[] = adicionales.documentos.map((d) => {
+    const puedeReemplazar = !soloLectura && d.accion === 'REEMPLAZAR' && adicionales.categorias.length > 0;
+    const motivo = d.estado === 'OBSERVADO' && d.motivo?.texto ? cerrarFrase(d.motivo.texto) : '';
+    const accion = puedeReemplazar ? 'Elige el tipo y sube un archivo nuevo para reemplazarlo.' : '';
+    return {
       id: d.id,
+      categoria: d.categoria,
       categoriaNombre: d.categoriaNombre,
       nombreArchivo: d.nombreArchivo,
       estado: d.estado,
       estadoTexto: TEXTO_ESTADO_ADICIONAL[d.estado],
       tono: d.estado === 'OBSERVADO' ? 'pendiente' : 'ok',
-      nota: d.estado === 'OBSERVADO' && d.motivo?.texto ? cerrarFrase(d.motivo.texto) : null
-    })),
+      nota: [motivo, accion].filter(Boolean).join(' ') || null,
+      puedeReemplazar
+    };
+  });
+  const aviso = `Llegaste al máximo de ${adicionales.maximo} documentos adicionales.`;
+  return {
+    filas,
     categorias: adicionales.categorias,
     puedeCargar: !soloLectura && !maximoAlcanzado && adicionales.categorias.length > 0,
     maximoAlcanzado,
-    avisoMaximo: maximoAlcanzado ? `Llegaste al máximo de ${adicionales.maximo} documentos adicionales.` : null
+    avisoMaximo: maximoAlcanzado ? (filas.some((f) => f.puedeReemplazar) ? `${aviso} Puedes reemplazar los que están observados.` : aviso) : null
   };
 }
 
