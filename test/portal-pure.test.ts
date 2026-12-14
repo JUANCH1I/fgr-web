@@ -12,7 +12,8 @@ import {
   cartaEnviadaEnPanel,
   resumirDocumentosPanel,
   armarCuerpoSubida,
-  categoriaSubidaValida
+  categoriaSubidaValida,
+  reemplazaSubidaValido
 } from '../src/lib/portal-pure.ts';
 
 test('un documento opcional pendiente se presenta como opcional, no como requerido', () => {
@@ -232,4 +233,24 @@ test('categoría de subida: ausente es válida; presente debe ser un texto corto
   assert.equal(categoriaSubidaValida(7), false);
   assert.equal(categoriaSubidaValida({}), false);
   assert.equal(categoriaSubidaValida('X'.repeat(65)), false);
+});
+
+test('reemplazo de un adicional observado (11/12/2026): reemplaza viaja solo cuando está presente', () => {
+  const base = { requisito: 'ADICIONAL', nombreArchivo: 'a.pdf', tipo: 'application/pdf', tamano: 10, categoria: 'CURSOS' };
+  assert.deepEqual(armarCuerpoSubida({ ...base, reemplaza: undefined }), base);
+  assert.deepEqual(armarCuerpoSubida({ ...base, reemplaza: '' }), base);
+  assert.deepEqual(armarCuerpoSubida({ ...base, reemplaza: 'd-1' }), { ...base, reemplaza: 'd-1' });
+  assert.equal(reemplazaSubidaValido(undefined), true);
+  assert.equal(reemplazaSubidaValido('9b2f6c1e-0d6a-4a39-9d43-2f0a3d1b7e55'), true);
+  assert.equal(reemplazaSubidaValido(''), false);
+  assert.equal(reemplazaSubidaValido(7), false);
+  assert.equal(reemplazaSubidaValido('X'.repeat(65)), false);
+});
+
+test('subida: un reemplazo que perdió la carrera muestra el mensaje del servidor, no el genérico de 409', () => {
+  assert.equal(
+    mensajeErrorSubida(409, 'REPLACEMENT_NOT_ALLOWED', 'Este documento adicional ya no admite un reemplazo.'),
+    'Este documento adicional ya no admite un reemplazo. Para intentarlo de nuevo, debes volver a seleccionar el archivo.'
+  );
+  assert.match(mensajeErrorSubida(409, 'UPLOAD_NOT_ALLOWED', 'x'), /^No está habilitada la carga/);
 });

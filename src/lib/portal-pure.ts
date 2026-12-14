@@ -42,6 +42,8 @@ export interface DocumentoAdicionalUI {
   nombreArchivo: string;
   estado: EstadoAdicional;
   motivo?: MotivoObservacion | null;
+  /** REEMPLAZAR en un observado (desde el 11/12/2026); null o ausente en los demás y en un servidor anterior. */
+  accion?: 'REEMPLAZAR' | null;
   cargadoEn?: string | null;
 }
 
@@ -242,6 +244,8 @@ export function mensajeErrorSubida(status: number, code?: string, serverMessage?
   let detalle = 'El archivo fue rechazado por el servidor.';
   if (status === 401 || code === 'UPLOAD_TOKEN_INVALID') {
     detalle = 'La autorización de carga venció o ya fue utilizada.';
+  } else if (code === 'REPLACEMENT_NOT_ALLOWED' && serverMessage) {
+    detalle = serverMessage;
   } else if (status === 409 || code === 'UPLOAD_NOT_ALLOWED' || code === 'CONSENT_REQUIRED') {
     detalle = 'No está habilitada la carga o se requiere aceptar el consentimiento primero.';
   } else if (status === 413 || code === 'TOO_LARGE') {
@@ -369,14 +373,20 @@ export function categoriaSubidaValida(categoria: unknown): boolean {
   return typeof categoria === 'string' && categoria.length > 0 && categoria.length <= 64;
 }
 
-/** Cuerpo de la autorización de subida; `categoria` viaja solo cuando hay una. */
+/** `reemplaza` (el id del adicional observado que se reemplaza) sigue la misma regla que la categoría. El servidor valida el resto. */
+export function reemplazaSubidaValido(reemplaza: unknown): boolean {
+  return categoriaSubidaValida(reemplaza);
+}
+
+/** Cuerpo de la autorización de subida; `categoria` y `reemplaza` viajan solo cuando hay uno. */
 export function armarCuerpoSubida(datos: {
   requisito: string;
   nombreArchivo: string;
   tipo: string;
   tamano: number;
   categoria?: string | null;
-}): { requisito: string; nombreArchivo: string; tipo: string; tamano: number; categoria?: string } {
-  const { categoria, ...resto } = datos;
-  return categoria ? { ...resto, categoria } : resto;
+  reemplaza?: string | null;
+}): { requisito: string; nombreArchivo: string; tipo: string; tamano: number; categoria?: string; reemplaza?: string } {
+  const { categoria, reemplaza, ...resto } = datos;
+  return { ...resto, ...(categoria ? { categoria } : {}), ...(reemplaza ? { reemplaza } : {}) };
 }
