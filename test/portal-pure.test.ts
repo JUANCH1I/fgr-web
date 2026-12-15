@@ -254,3 +254,8 @@ test('subida: un reemplazo que perdió la carrera muestra el mensaje del servido
   );
   assert.match(mensajeErrorSubida(409, 'UPLOAD_NOT_ALLOWED', 'x'), /^No está habilitada la carga/);
 });
+
+test('subida: desde la lista de hojas el reintento no pide volver a elegir el archivo', () => {
+  const msg = mensajeErrorSubida(413, 'TOO_LARGE', undefined, 'Puedes volver a intentarlo.');
+  assert.equal(msg, 'El archivo excede el tamaño máximo permitido (10 MB). Puedes volver a intentarlo.');
+});

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import PortalLayout from '../../layouts/PortalLayout.astro';
 import CartaInteres from '../../components/CartaInteres.astro';
 import AsesoriaCard from '../../components/AsesoriaCard.astro';
+import UnirArchivos from '../../components/UnirArchivos.astro';
 import {
   COOKIE_SESION_NOMBRE,
   llamarFGRECPortal,
@@ -284,6 +285,10 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
                 </div>
               </div>
 
+              {hayCarga && (
+                <p class="section-card__resumen">Si un documento tiene varias hojas, elige todos los archivos juntos: se unen en un solo PDF.</p>
+              )}
+
               <div id="listaRequisitos" class={consentimientoPendiente ? 'exp-bloqueado' : ''} inert={consentimientoPendiente}>
                 {requisitos.length === 0 ? (
                   <p class="exp-vacio">No hay documentos pendientes para esta vía.</p>
@@ -329,6 +334,8 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
                                   type="file"
                                   class="input-file-documento"
                                   data-requisito={req.codigo}
+                                  data-nombre={req.nombre}
+                                  multiple
                                   accept="image/jpeg,image/png,application/pdf"
                                   aria-label={`${fila.textoBoton}: ${req.nombre}`}
                                 />
@@ -354,7 +361,8 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
                   <summary>¿Problemas con la foto o el formato?</summary>
                   <p>
                     Usa buena luz, sin reflejos y con los bordes del documento visibles. Las fotos HEIC de iPhone se convierten
-                    a un formato compatible. Si no logras cargar un archivo, puedes coordinar la entrega con tu asesora
+                    a un formato compatible. Si el documento tiene varias hojas, selecciónalas todas a la vez: podrás ordenarlas y se
+                    unirán en un solo PDF. Si no logras cargar un archivo, puedes coordinar la entrega con tu asesora
                     {whatsappHref ? (<Fragment> por <a href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp</a></Fragment>) : ' por el WhatsApp oficial de la Fundación'}.
                   </p>
                 </details>
@@ -413,11 +421,12 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
                                     class="input-file-documento"
                                     data-requisito="ADICIONAL"
                                     data-reemplaza={fila.id}
+                                    multiple
                                     accept="image/jpeg,image/png,application/pdf"
                                     aria-label={`Reemplazar: ${fila.categoriaNombre}`}
                                   />
                                 </label>
-                                <span class="audit-list__formato">PDF, JPG o PNG &middot; hasta 10 MB</span>
+                                <span class="audit-list__formato">PDF, JPG o PNG &middot; hasta 10 MB. Si tiene varias hojas, elegilas juntas.</span>
                                 <span class="estado-subida" role="status" aria-live="polite" style="display: none;"></span>
                               </div>
                             </div>
@@ -448,12 +457,13 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
                           id="archivoAdicional"
                           class="input-file-documento"
                           data-requisito="ADICIONAL"
+                          multiple
                           accept="image/jpeg,image/png,application/pdf"
                           aria-label="Cargar documento adicional"
                           disabled
                         />
                       </label>
-                      <span class="audit-list__formato">PDF, JPG o PNG &middot; hasta 10 MB</span>
+                      <span class="audit-list__formato">PDF, JPG o PNG &middot; hasta 10 MB. Si tiene varias hojas, elegilas juntas.</span>
                       <span class="estado-subida" role="status" aria-live="polite" style="display: none;"></span>
                     </div>
                   )}
@@ -497,12 +507,14 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
           <AsesoriaCard asesora={asesoraAsignada} whatsappHref={whatsappHref} />
         </aside>
       </div>
+      <UnirArchivos />
     </div>
   )}
 </PortalLayout>
 
 <script>
   import { validarArchivoCliente, mensajeErrorSubida, armarCuerpoSubida } from '../../lib/portal-pure.ts';
+  import { abrirUnion, type MostrarEstado, type ResultadoSubida } from '../../lib/unir-dialogo.ts';
 
   const alertaError = document.getElementById('alertaError') as HTMLDivElement | null;
   const alertaExito = document.getElementById('alertaExito') as HTMLDivElement | null;
@@ -606,19 +618,115 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
     });
   }
 
+  // Una sola carga a la vez; después de una recibida sigue en true hasta que la página se recarga.
+  let subiendo = false;
+  function marcarSubiendo(activo: boolean) {
+    subiendo = activo;
+    document.getElementById('panelDocs')?.toggleAttribute('data-subiendo', activo);
+  }
+
+  interface Destino {
+    requisito: string;
+    categoria?: string;
+    reemplaza?: string;
+  }
+
+  /** Valida un archivo, lo convierte si es HEIC y lo sube. `reintento` dice cómo volver a intentar si falla. */
+  async function subirArchivo(original: File, destino: Destino, setEstado: MostrarEstado, reintento?: string): Promise<ResultadoSubida> {
+    marcarSubiendo(true);
+    const resultado = await enviar(original, destino, setEstado, reintento);
+    if (!resultado.ok) marcarSubiendo(false);
+    return resultado;
+  }
+
+  async function enviar(original: File, destino: Destino, setEstado: MostrarEstado, reintento?: string): Promise<ResultadoSubida> {
+    const fallo = (motivo: string): ResultadoSubida => ({ ok: false, motivo });
+    let file = original;
+
+    // 1. Validar en cliente
+    const validacion = validarArchivoCliente(file);
+    if (!validacion.valido) {
+      if (validacion.esHeic) {
+        setEstado('Convirtiendo foto a JPEG...', true);
+        const convertido = await convertirHeicAJpeg(file);
+        if (convertido) {
+          file = convertido;
+        } else {
+          return fallo('Tu teléfono tomó la foto en formato HEIC y no fue posible convertirla automáticamente. Por favor toma una foto en formato JPG o selecciona otro archivo.');
+        }
+      } else {
+        return fallo(validacion.error || 'Archivo no válido.');
+      }
+    }
+
+    setEstado('Autorizando carga...', true);
+
+    try {
+      // 2. Pedir token de subida de un solo uso
+      const authRes = await fetch('/api/portal/subida-autorizar', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-FGREC-Portal': '1'
+        },
+        body: JSON.stringify(armarCuerpoSubida({
+          ...destino,
+          nombreArchivo: file.name,
+          tipo: validacion.tipoMime || file.type,
+          tamano: file.size
+        }))
+      });
+
+      if (authRes.status === 401) {
+        window.location.href = '/mi-postulacion/ingresar';
+        return fallo('Tu sesión venció. Vuelve a ingresar.');
+      }
+
+      const authData = await authRes.json();
+      if (!authRes.ok || !authData.token || !authData.url) {
+        return fallo(authData.message || 'No fue posible autorizar la subida del documento.');
+      }
+
+      setEstado('Subiendo archivo a FGREC...', true);
+
+      // 3. Subir archivo crudo directo a FGREC con el token
+      // Browser calcula Content-Length automáticamente
+      const uploadRes = await fetch(authData.url, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${authData.token}`,
+          'Content-Type': authData.tipo
+        },
+        body: file
+      });
+
+      if (uploadRes.status === 202) return { ok: true, nombre: file.name };
+      let errData: any = {};
+      try {
+        errData = await uploadRes.json();
+      } catch {}
+      return fallo(mensajeErrorSubida(uploadRes.status, errData.code, errData.message, reintento));
+    } catch {
+      return fallo(`Se cortó la conexión mientras se subía el archivo. Si estás con datos móviles, intenta con wifi y ${reintento ? 'vuelve a intentarlo' : 'vuelve a seleccionar el archivo'}.`);
+    }
+  }
+
   const inputsFile = document.querySelectorAll('.input-file-documento');
   inputsFile.forEach((inputEl) => {
     inputEl.addEventListener('change', async (e) => {
       const target = e.target as HTMLInputElement;
-      const fileList = target.files;
-      if (!fileList || fileList.length === 0) return;
+      const archivos = [...(target.files ?? [])];
+      if (archivos.length === 0) return;
+      if (subiendo) {
+        target.value = '';
+        return;
+      }
 
-      let file = fileList[0];
-      const requisito = target.getAttribute('data-requisito');
+      const requisito = target.getAttribute('data-requisito') ?? '';
       const contenedor = target.closest('.requisito-item');
       // Los adicionales comparten este flujo; suman la categoría del select de su formulario y, si reemplazan un observado, su id.
-      const categoria = requisito === 'ADICIONAL' ? contenedor?.querySelector<HTMLSelectElement>('.adicionales-form__select')?.value : undefined;
-      const reemplaza = target.dataset.reemplaza || undefined;
+      const tipoElegido = requisito === 'ADICIONAL' ? contenedor?.querySelector<HTMLSelectElement>('.adicionales-form__select') : null;
+      const destino: Destino = { requisito, categoria: tipoElegido?.value, reemplaza: target.dataset.reemplaza || undefined };
       const estadoSpan = contenedor?.querySelector('.estado-subida') as HTMLElement | null;
 
       function setEstado(texto: string, cargando: boolean = false) {
@@ -634,90 +742,36 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
         target.value = '';
       }
 
-      if (requisito === 'ADICIONAL' && !categoria) {
+      function recibido(nombre: string) {
+        setEstado('✓ Documento recibido', false);
+        mostrarExito(`Recibimos ${nombre}. Gracias.`);
+        setTimeout(() => {
+          window.location.reload();
+        }, 1200);
+      }
+
+      if (requisito === 'ADICIONAL' && !destino.categoria) {
         mostrarError('Elegí el tipo de documento antes de cargar el archivo.');
         target.value = '';
         return;
       }
 
-      // 1. Validar en cliente
-      const validacion = validarArchivoCliente(file);
-      if (!validacion.valido) {
-        if (validacion.esHeic) {
-          setEstado('Convirtiendo foto a JPEG...', true);
-          const convertido = await convertirHeicAJpeg(file);
-          if (convertido) {
-            file = convertido;
-          } else {
-            fallo('Tu teléfono tomó la foto en formato HEIC y no fue posible convertirla automáticamente. Por favor toma una foto en formato JPG o selecciona otro archivo.');
-            return;
-          }
-        } else {
-          fallo(validacion.error || 'Archivo no válido.');
-          return;
-        }
+      if (archivos.length > 1) {
+        target.value = '';
+        setEstado('');
+        abrirUnion({
+          archivos,
+          documento: tipoElegido?.selectedOptions[0]?.text ?? target.dataset.nombre ?? '',
+          subir: (archivo, estado) => subirArchivo(archivo, destino, estado, 'Puedes volver a intentarlo.'),
+          alRecibir: recibido,
+          alFallarCerrado: fallo
+        });
+        return;
       }
 
-      setEstado('Autorizando carga...', true);
-
-      try {
-        // 2. Pedir token de subida de un solo uso
-        const authRes = await fetch('/api/portal/subida-autorizar', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-FGREC-Portal': '1'
-          },
-          body: JSON.stringify(armarCuerpoSubida({
-            requisito: requisito ?? '',
-            nombreArchivo: file.name,
-            tipo: validacion.tipoMime || file.type,
-            tamano: file.size,
-            categoria,
-            reemplaza
-          }))
-        });
-
-        if (authRes.status === 401) {
-          window.location.href = '/mi-postulacion/ingresar';
-          return;
-        }
-
-        const authData = await authRes.json();
-        if (!authRes.ok || !authData.token || !authData.url) {
-          fallo(authData.message || 'No fue posible autorizar la subida del documento.');
-          return;
-        }
-
-        setEstado('Subiendo archivo a FGREC...', true);
-
-        // 3. Subir archivo crudo directo a FGREC con el token
-        // Browser calcula Content-Length automáticamente
-        const uploadRes = await fetch(authData.url, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${authData.token}`,
-            'Content-Type': authData.tipo
-          },
-          body: file
-        });
-
-        if (uploadRes.status === 202) {
-          setEstado('✓ Documento recibido', false);
-          mostrarExito(`Recibimos ${file.name}. Gracias.`);
-          setTimeout(() => {
-            window.location.reload();
-          }, 1200);
-        } else {
-          let errData: any = {};
-          try {
-            errData = await uploadRes.json();
-          } catch {}
-          fallo(mensajeErrorSubida(uploadRes.status, errData.code, errData.message));
-        }
-      } catch (err: any) {
-        fallo('Se cortó la conexión mientras se subía el archivo. Si estás con datos móviles, intenta con wifi y vuelve a seleccionar el archivo.');
-      }
+      const resultado = await subirArchivo(archivos[0], destino, setEstado);
+      if (resultado.ok) recibido(resultado.nombre);
+      else fallo(resultado.motivo);
     });
   });
 
@@ -820,6 +874,7 @@ const pendientesExpediente = Number(conteo.pendientes ?? 0) + Number(conteo.obse
     label.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        if (subiendo) return;
         const input = label.querySelector<HTMLInputElement>('input[type="file"]');
         input?.click();
       }

@@ -238,9 +238,14 @@ export function validarArchivoCliente(archivo: { name: string; size: number; typ
 
 /**
  * Mensaje explicativo ante rechazos de subida en la ruta directa de FGREC.
- * Aclara siempre que cualquier rechazo gasta el token y hay que volver a elegir el archivo.
+ * Cualquier rechazo gasta el token: `indicacion` dice cómo reintentar (por defecto, volver a elegir el archivo).
  */
-export function mensajeErrorSubida(status: number, code?: string, serverMessage?: string): string {
+export function mensajeErrorSubida(
+  status: number,
+  code?: string,
+  serverMessage?: string,
+  indicacion = 'Para intentarlo de nuevo, debes volver a seleccionar el archivo.'
+): string {
   let detalle = 'El archivo fue rechazado por el servidor.';
   if (status === 401 || code === 'UPLOAD_TOKEN_INVALID') {
     detalle = 'La autorización de carga venció o ya fue utilizada.';
@@ -257,7 +262,7 @@ export function mensajeErrorSubida(status: number, code?: string, serverMessage?
   } else if (serverMessage) {
     detalle = serverMessage;
   }
-  return `${detalle} Para intentarlo de nuevo, debes volver a seleccionar el archivo.`;
+  return `${detalle} ${indicacion}`;
 }
 
 /**
