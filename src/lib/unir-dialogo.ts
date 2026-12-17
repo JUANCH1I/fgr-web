@@ -1,6 +1,6 @@
 // Comportamiento del diálogo «Unir las hojas» (marcado en components/UnirArchivos.astro): lista, orden y confirmación.
 
-import { abrirFoto, pintarMiniatura } from './unir-foto.ts';
+import { abrirFoto, miniatura } from './unir-foto.ts';
 import { MOTIVO_FOTO_ILEGIBLE, clasificarArchivo, moverElemento, nombrePdfUnido, textoMegas, type TipoPieza } from './unir-pure.ts';
 
 export type ResultadoSubida = { ok: true; nombre: string } | { ok: false; motivo: string };
@@ -87,7 +87,7 @@ export function abrirUnion({ archivos, documento, subir, alRecibir, alFallarCerr
       if (signal.aborted || !items.includes(item)) return;
       if (item.tipo === 'foto') {
         try {
-          await pintarMiniatura(pieza<HTMLCanvasElement>('miniatura', item.fila), item.archivo);
+          pieza<HTMLImageElement>('miniatura', item.fila).src = await miniatura(item.archivo);
         } catch {
           item.error = MOTIVO_FOTO_ILEGIBLE;
         }
@@ -123,6 +123,11 @@ export function abrirUnion({ archivos, documento, subir, alRecibir, alFallarCerr
     actualizar();
   }
 
+  function soltarMiniatura(fila: Element) {
+    const { src } = pieza<HTMLImageElement>('miniatura', fila);
+    if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+  }
+
   function mover(item: Item, paso: -1 | 1) {
     const desde = items.indexOf(item);
     items = moverElemento(items, desde, paso);
@@ -140,6 +145,7 @@ export function abrirUnion({ archivos, documento, subir, alRecibir, alFallarCerr
   function quitar(item: Item) {
     const lugar = items.indexOf(item);
     items = items.filter((otro) => otro !== item);
+    soltarMiniatura(item.fila);
     item.fila.remove();
     estado('');
     actualizar();
@@ -205,6 +211,7 @@ export function abrirUnion({ archivos, documento, subir, alRecibir, alFallarCerr
   }, { signal });
   dialogo.addEventListener('close', () => {
     apertura.abort();
+    lista.querySelectorAll('li').forEach(soltarMiniatura);
     lista.replaceChildren();
   }, { signal });
 

@@ -52,12 +52,16 @@ export const abrirFoto: AbrirFoto = async (archivo) => {
   };
 };
 
-/** Dibuja la foto chica en `lienzo`. Falla si el navegador no puede leerla. */
-export async function pintarMiniatura(lienzo: HTMLCanvasElement, archivo: Blob): Promise<void> {
-  const { imagen, liberar } = await decodificar(archivo);
+/**
+ * La foto chica, como URL para un <img> (revocarla al sacarla). Falla si el navegador no puede leerla. No se dibuja en
+ * un canvas de la página: en el Chrome 113 de Android ese canvas queda transparente al copiarle una imagen.
+ */
+export async function miniatura(archivo: Blob): Promise<string> {
+  const foto = await abrirFoto(archivo);
   try {
-    dibujar(lienzo, imagen, 168);
+    const { bytes } = await foto.codificar({ lado: 168, calidad: 0.8 });
+    return URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'image/jpeg' }));
   } finally {
-    liberar();
+    foto.cerrar();
   }
 }
