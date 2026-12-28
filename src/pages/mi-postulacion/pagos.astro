@@ -74,11 +74,23 @@ const unavailable = context ? registrationUnavailable(context) : null;
                   <input class="portal-input payment-file" id="payment-receipt" name="receipt" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required aria-describedby="payment-file-help" />
                   <p class="payment-help" id="payment-file-help">PDF, JPG o PNG. Máximo {Math.floor(context.maxBytes / 1024 / 1024)} MB. Debe ser legible.</p>
                 </div>
-                <button class="portal-btn" type="submit">Enviar comprobante</button>
+                <button class="portal-btn portal-btn--acento" type="submit">Enviar comprobante</button>
               </fieldset>
             </form>
           </>
         )}
+        <details class="exp-ayuda">
+          <summary>¿Cómo envío mi comprobante?</summary>
+          <ol class="payment-steps">
+            <li>Realiza el pago. El portal no cobra: solo recibe tu comprobante.</li>
+            {context.requiereConvenio && <li>Acepta tu convenio y vuelve a esta página.</li>}
+            <li>Toca el recuadro «Comprobante» y elige la foto o el PDF.</li>
+            <li>Toca «Enviar comprobante» y no cierres la página hasta leer «Comprobante recibido».</li>
+            <li>Consulta el estado en «Pagos informados».</li>
+          </ol>
+          <p>No tienes que escribir el monto ni la fecha: los completa el equipo de FGREC.</p>
+          <p>Si tu foto está en formato HEIC, envía una captura de pantalla. Si aparece un error, revisa «Pagos informados» antes de reintentar, para no enviarlo dos veces.</p>
+        </details>
       </section>
     </div>
   )}
@@ -109,6 +121,9 @@ const unavailable = context ? registrationUnavailable(context) : null;
   .payment-feedback.payment-reason:not(:empty), .payment-reason { color: var(--portal-rojo); background: var(--portal-rojo-fondo); }
   #payment-review:not([hidden]) { display: block; margin-bottom: 18px; }
   .payment-file { padding: 10px; }
+  #payment-form .portal-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .payment-steps { margin: 0 0 12px; padding-left: 20px; font-size: 13.5px; color: var(--portal-mutado); line-height: 1.55; }
+  .payment-steps li { margin-bottom: 6px; }
   .payment-report .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
   @media (min-width: 900px) { .payment-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
 </style>
