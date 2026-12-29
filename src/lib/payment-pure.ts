@@ -15,8 +15,29 @@ export interface Payment {
   comprobanteRecibido: boolean;
   motivo: string | null;
 }
+export interface PlanAmounts { importeCentavos: number; pagadoCentavos: number; pendienteCentavos: number }
+export interface PlanInstallment extends PlanAmounts {
+  concepto: string;
+  vence: string;
+  estado: 'PAGADA' | 'PARCIAL' | 'PENDIENTE' | 'VENCIDA';
+}
+/** The payment plan in force, calculated by FGREC: the site only shows it. */
+export interface PaymentPlan {
+  nombre: string;
+  moneda: string;
+  totalCentavos: number;
+  pagadoCentavos: number;
+  pendienteCentavos: number;
+  vencidoCentavos: number;
+  proximoPago: { concepto: string; vence: string; pendienteCentavos: number; vencido: boolean } | null;
+  cuotas: PlanInstallment[];
+  beneficiosPorReferido: number[];
+  cambioDesdeConvenio: boolean;
+}
 export interface PaymentContext {
   pagos: Payment[];
+  /** Null without a plan in force, or from a backend that does not send it yet. */
+  plan: PaymentPlan | null;
   puedeRegistrar: boolean;
   /** True while the applicant still has to accept the convenio before reporting a payment. */
   requiereConvenio: boolean;
@@ -81,10 +102,52 @@ export function paymentErrorMessage(status: number, code: string): string | null
   return null;
 }
 
+const INSTALLMENT_STATE = { PAGADA: 'Pagada', PARCIAL: 'Pago parcial', PENDIENTE: 'Pendiente', VENCIDA: 'Vencida' };
+
+/** What the plan card says, with every amount and date already written. */
+export function planSummary(plan: PaymentPlan) {
+  const amount = (cents: number) => formatPaymentAmount(cents, plan.moneda);
+  const { proximoPago: next, beneficiosPorReferido: referrals } = plan;
+  return {
+    next: next && {
+      amount: amount(next.pendienteCentavos),
+      detail: `${next.concepto} · ${next.vencido ? 'venció' : 'vence'} el ${formatPaymentDate(next.vence)}`,
+      overdue: next.vencido,
+    },
+    totals: [
+      // Only when it says more than the next payment: several overdue installments.
+      ...(next && plan.vencidoCentavos > next.pendienteCentavos ? [['Total vencido', amount(plan.vencidoCentavos)]] : []),
+      ['Saldo pendiente', amount(plan.pendienteCentavos)],
+      ['Pagado', amount(plan.pagadoCentavos)],
+      ['Total del plan', amount(plan.totalCentavos)],
+      ...referrals.length > 0 ? [['Beneficio Institucional por referido', referrals.map(percent => `${String(percent).replace('.', ',')}\u00a0%`).join(' + ')]] : [],
+    ] as [string, string][],
+    installments: plan.cuotas.map(c => ({
+      name: c.concepto, due: formatPaymentDate(c.vence), amount: amount(c.importeCentavos), state: c.estado, stateText: INSTALLMENT_STATE[c.estado] ?? c.estado,
+      owing: c.pagadoCentavos > 0 && c.pendienteCentavos > 0 ? `Falta ${amount(c.pendienteCentavos)}` : null,
+    })),
+  };
+}
+
+function publicPlan(plan: PaymentPlan | null | undefined): PaymentPlan | null {
+  if (!plan) return null;
+  const amounts = (a: PlanAmounts) => ({ importeCentavos: a.importeCentavos, pagadoCentavos: a.pagadoCentavos, pendienteCentavos: a.pendienteCentavos });
+  const next = plan.proximoPago;
+  return {
+    nombre: plan.nombre, moneda: plan.moneda, totalCentavos: plan.totalCentavos, pagadoCentavos: plan.pagadoCentavos,
+    pendienteCentavos: plan.pendienteCentavos, vencidoCentavos: plan.vencidoCentavos,
+    proximoPago: next && { concepto: next.concepto, vence: next.vence, pendienteCentavos: next.pendienteCentavos, vencido: next.vencido },
+    cuotas: plan.cuotas.map(c => ({ concepto: c.concepto, vence: c.vence, ...amounts(c), estado: c.estado })),
+    beneficiosPorReferido: plan.beneficiosPorReferido,
+    cambioDesdeConvenio: plan.cambioDesdeConvenio === true,
+  };
+}
+
 /** Keep backend-only fields out of the rendered page and browser responses. */
 export function publicPaymentContext(data: PaymentContext): PaymentContext {
   return {
     pagos: data.pagos.map(p => ({ id: p.id, cotizacion: p.cotizacion, estado: p.estado, estadoTexto: p.estadoTexto, importeCentavos: p.importeCentavos ?? null, moneda: p.moneda ?? null, fechaPago: p.fechaPago ?? null, referencia: p.referencia ?? null, medioPago: p.medioPago ?? null, registradoEn: p.registradoEn, comprobanteRecibido: p.comprobanteRecibido, motivo: p.estado === 'RECHAZADO' ? p.motivo : null })),
+    plan: publicPlan(data.plan),
     puedeRegistrar: data.puedeRegistrar === true,
     requiereConvenio: data.requiereConvenio === true,
     maxBytes: Math.min(data.maxBytes, LIMITE_MAX_BYTES_ARCHIVO)

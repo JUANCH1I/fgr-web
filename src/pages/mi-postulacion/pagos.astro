@@ -2,7 +2,7 @@
 export const prerender = false;
 import PortalLayout from '../../layouts/PortalLayout.astro';
 import { COOKIE_SESION_NOMBRE, llamarFGRECPortal, extraerContextoVisitante, borrarSesionYContacto } from '../../lib/fgrec-portal.ts';
-import { publicPaymentContext, registrationUnavailable, paymentSummary, type PaymentContext } from '../../lib/payment-pure.ts';
+import { publicPaymentContext, registrationUnavailable, paymentSummary, planSummary, type PaymentContext } from '../../lib/payment-pure.ts';
 
 Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
 const session = Astro.cookies.get(COOKIE_SESION_NOMBRE)?.value;
@@ -15,13 +15,14 @@ if (response.status === 401) {
 if (response.status === 403) return Astro.redirect('/mi-postulacion/codigo', 302);
 const context = response.ok && response.data ? publicPaymentContext(response.data) : null;
 const unavailable = context ? registrationUnavailable(context) : null;
+const plan = context?.plan ? planSummary(context.plan) : null;
 ---
 
 <PortalLayout title="Mis pagos | Fundación Gran Rosario" autenticado={true}>
   <header class="payment-heading">
     <p class="antetitulo">Seguimiento institucional</p>
     <h1 class="portal-title">Mis pagos</h1>
-    <p class="portal-desc">Informa un pago que ya realizaste y adjunta su comprobante. El equipo de FGREC revisará la información antes de confirmar su recepción.</p>
+    <p class="portal-desc">Consulta tu plan, informa un pago que ya realizaste y adjunta su comprobante. El equipo de FGREC revisará la información antes de confirmar su recepción.</p>
   </header>
   {!context ? (
     <section class="portal-card" aria-labelledby="payment-service-title">
@@ -31,6 +32,39 @@ const unavailable = context ? registrationUnavailable(context) : null;
     </section>
   ) : (
     <div class="payment-grid">
+      {plan && context.plan && (
+        <section class="portal-card payment-plan" aria-labelledby="payment-plan-title">
+          <p class="antetitulo">{context.plan.nombre}</p>
+          <h2 id="payment-plan-title">Tu plan de pagos</h2>
+          <div class="payment-plan-resumen">
+            {plan.next ? (
+              <div>
+                <p class="payment-plan-etiqueta">Próximo pago</p>
+                <p class="payment-plan-monto">{plan.next.amount}</p>
+                <p class:list={['payment-plan-vence', { 'payment-plan-vence--vencido': plan.next.overdue }]}>{plan.next.detail}</p>
+              </div>
+            ) : <p class="payment-plan-monto">Tu plan está pagado</p>}
+            <dl>{plan.totals.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          </div>
+          {context.plan.cambioDesdeConvenio && <p class="portal-alert portal-alert--info">Tu plan se actualizó después de tu convenio. Los montos y las fechas vigentes son los de esta página.</p>}
+          <details class="exp-ayuda">
+            <summary>Ver todas las cuotas</summary>
+            <table class="payment-cuotas">
+              <caption class="sr-only">Cuotas de tu plan de pagos</caption>
+              <thead><tr><th scope="col">Cuota</th><th scope="col">Vence</th><th scope="col">Monto</th></tr></thead>
+              <tbody>
+                {plan.installments.map(cuota => (
+                  <tr>
+                    <th scope="row">{cuota.name} <span class="payment-state" data-state={cuota.state}>{cuota.stateText}</span></th>
+                    <td>{cuota.due}</td>
+                    <td>{cuota.amount}{cuota.owing && <small>{cuota.owing}</small>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </section>
+      )}
       <section class="portal-card payment-history" aria-labelledby="payment-history-title">
         <p class="antetitulo">Tu historial</p>
         <h2 id="payment-history-title">Pagos informados</h2>
@@ -104,6 +138,26 @@ const unavailable = context ? registrationUnavailable(context) : null;
   .payment-grid .portal-card { min-width: 0; margin-bottom: 0; }
   .payment-grid h2 { font-size: 25px; margin: 0 0 12px; color: var(--portal-azul); }
   .payment-history { border-top: 4px solid var(--portal-cobre); }
+  .payment-plan { grid-column: 1 / -1; border-top: 4px solid var(--portal-azul); }
+  .payment-plan-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px 32px; align-items: start; }
+  .payment-plan-resumen p { margin: 0; }
+  .payment-plan-etiqueta { font-size: 14px; color: var(--portal-mutado); }
+  .payment-plan-monto { font-size: 32px; font-weight: 700; line-height: 1.25; color: var(--portal-azul); }
+  .payment-plan-vence { font-weight: 600; }
+  .payment-plan-vence--vencido { color: var(--portal-rojo); }
+  .payment-plan dl { margin: 0 0 18px; font-size: 14.5px; }
+  .payment-plan dl div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--portal-borde); }
+  .payment-plan dt { color: var(--portal-mutado); }
+  .payment-plan dd { margin: 0; font-weight: 600; text-align: end; }
+  .payment-cuotas { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .payment-cuotas th, .payment-cuotas td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--portal-borde); text-align: start; vertical-align: top; }
+  .payment-cuotas thead th { color: var(--portal-mutado); font-weight: 600; }
+  .payment-cuotas :is(th, td):last-child { padding-inline-end: 0; text-align: end; }
+  .payment-cuotas td { white-space: nowrap; }
+  .payment-cuotas tbody th { font-weight: 600; }
+  .payment-cuotas small { display: block; color: var(--portal-mutado); }
+  .payment-cuotas .payment-state { padding: 2px 7px; font-size: 12px; }
+  .payment-state[data-state='PENDIENTE'] { background: none; padding-inline: 0; color: var(--portal-mutado); font-weight: 400; }
   .payment-help { font-size: 14px; color: var(--portal-mutado); line-height: 1.5; margin: 8px 0 18px; }
   .payment-list { list-style: none; padding: 0; margin: 0 0 20px; }
   .payment-item { border-bottom: 1px solid var(--portal-borde); padding: 20px 0 4px; overflow-wrap: anywhere; }
@@ -111,8 +165,8 @@ const unavailable = context ? registrationUnavailable(context) : null;
   .payment-item-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; }
   .payment-item-heading h3 { color: var(--portal-azul); font-size: 23px; margin: 0; }
   .payment-state { display: inline-block; padding: 5px 9px; border-radius: 4px; background: var(--portal-ambar-fondo); color: var(--portal-ambar); font-size: 13px; font-weight: 700; }
-  .payment-state[data-state='CONFIRMADO'] { background: var(--portal-verde-fondo); color: var(--portal-verde); }
-  .payment-state[data-state='RECHAZADO'], .payment-state[data-state='ANULADO'] { background: var(--portal-rojo-fondo); color: var(--portal-rojo); }
+  .payment-state:is([data-state='CONFIRMADO'], [data-state='PAGADA']) { background: var(--portal-verde-fondo); color: var(--portal-verde); }
+  .payment-state:is([data-state='RECHAZADO'], [data-state='ANULADO'], [data-state='VENCIDA']) { background: var(--portal-rojo-fondo); color: var(--portal-rojo); }
   .payment-item dl { display: grid; gap: 8px; margin: 16px 0; font-size: 14px; }
   .payment-item dt { color: var(--portal-mutado); }
   .payment-item dd { margin: 2px 0 0; font-weight: 600; }
@@ -124,7 +178,7 @@ const unavailable = context ? registrationUnavailable(context) : null;
   #payment-form .portal-btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .payment-steps { margin: 0 0 12px; padding-left: 20px; font-size: 13.5px; color: var(--portal-mutado); line-height: 1.55; }
   .payment-steps li { margin-bottom: 6px; }
-  .payment-report .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .payment-grid .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
   @media (min-width: 900px) { .payment-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
 </style>
 
