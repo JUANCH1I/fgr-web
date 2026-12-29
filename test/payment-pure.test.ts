@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPaymentAmount, validatePaymentBody, formatPaymentDate, publicPaymentContext, registrationUnavailable, paymentSummary, paymentErrorMessage } from '../src/lib/payment-pure.ts';
+import { formatPaymentAmount, validatePaymentBody, formatPaymentDate, publicPaymentContext, registrationUnavailable, paymentSummary, paymentErrorMessage, planSummary } from '../src/lib/payment-pure.ts';
 
 const body = { nombreArchivo: 'recibo.pdf', tipo: 'application/pdf', tamano: 300 };
 
@@ -29,7 +29,7 @@ test('public context exposes only payments, eligibility and size limit', () => {
   const result = publicPaymentContext(context);
   assert.equal(result.pagos[0].motivo, null);
   assert.equal(result.maxBytes, 10485760);
-  assert.deepEqual(Object.keys(result).sort(), ['maxBytes', 'pagos', 'puedeRegistrar', 'requiereConvenio']);
+  assert.deepEqual(Object.keys(result).sort(), ['maxBytes', 'pagos', 'plan', 'puedeRegistrar', 'requiereConvenio']);
   for (const secret of ['INTERNAL', 'Private', 'fee', 'staff', 'neto', 'comision', 'numero', 'margen']) assert.equal(JSON.stringify(result).includes(secret), false, secret);
   context.pagos[0].estado = 'RECHAZADO'; context.pagos[0].motivo = 'No fue posible validar el comprobante.';
   assert.equal(publicPaymentContext(context).pagos[0].motivo, context.pagos[0].motivo);
@@ -73,4 +73,34 @@ test('error codes map to clear messages, unknown ones return null', () => {
   assert.match(paymentErrorMessage(503, 'SCAN_UNAVAILABLE')!, /no está disponible/);
   assert.match(paymentErrorMessage(409, 'UPLOAD_NOT_ALLOWED')!, /Actualiza la página/);
   assert.equal(paymentErrorMessage(500, 'WHATEVER'), null);
+});
+
+const plan: any = {
+  nombre: 'Incorporación anticipada', moneda: 'USD', totalCentavos: 36988, pagadoCentavos: 16000, pendienteCentavos: 20988, vencidoCentavos: 9154,
+  proximoPago: { concepto: 'Cuota 2', vence: '2026-12-10', pendienteCentavos: 9154, vencido: true },
+  cuotas: [
+    { concepto: 'Cuota 1', vence: '2026-10-31', importeCentavos: 13323, pagadoCentavos: 13323, pendienteCentavos: 0, estado: 'PAGADA' },
+    { concepto: 'Cuota 2', vence: '2026-12-10', importeCentavos: 11831, pagadoCentavos: 2677, pendienteCentavos: 9154, estado: 'VENCIDA' },
+    { concepto: 'Cuota 3', vence: '2027-01-10', importeCentavos: 11834, pagadoCentavos: 0, pendienteCentavos: 11834, estado: 'PENDIENTE' },
+  ],
+  beneficiosPorReferido: [4, 4], cambioDesdeConvenio: true,
+};
+
+test('the plan card tells what to pay next, what is left and each installment', () => {
+  const card = planSummary(plan);
+  assert.deepEqual(card.next, { amount: 'USD 91,54', detail: 'Cuota 2 · venció el 10/12/2026', overdue: true });
+  assert.deepEqual(card.totals, [['Saldo pendiente', 'USD 209,88'], ['Pagado', 'USD 160,00'], ['Total del plan', 'USD 369,88'], ['Beneficio Institucional por referido', '4\u00a0% + 4\u00a0%']]);
+  assert.deepEqual(card.installments[1], { name: 'Cuota 2', due: '10/12/2026', amount: 'USD 118,31', state: 'VENCIDA', stateText: 'Vencida', owing: 'Falta USD 91,54' });
+  assert.equal(card.installments[2].owing, null);
+  assert.deepEqual(planSummary({ ...plan, vencidoCentavos: 20988 }).totals[0], ['Total vencido', 'USD 209,88'], 'several overdue installments');
+  const paid = planSummary({ ...plan, proximoPago: null, beneficiosPorReferido: [] });
+  assert.deepEqual([paid.next, paid.totals.length], [null, 3]);
+});
+
+test('the public plan is an allowlist, and an older backend without it shows none', () => {
+  const base: any = { pagos: [], puedeRegistrar: true, maxBytes: 10485760 };
+  assert.equal(publicPaymentContext(base).plan, null);
+  assert.deepEqual(publicPaymentContext({ ...base, plan }).plan, plan);
+  const leaky = { ...plan, referido: 'PRIVATE', margen: 1, cuotas: [{ ...plan.cuotas[0], nota: 'PRIVATE' }] };
+  assert.equal(/PRIVATE|margen/.test(JSON.stringify(publicPaymentContext({ ...base, plan: leaky }))), false);
 });
